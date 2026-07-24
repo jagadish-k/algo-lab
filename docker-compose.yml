@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: algolab-db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: algolab
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - algolab-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: algolab-backend
+    restart: always
+    environment:
+      - PORT=8080
+      - DATABASE_URL=host=db user=postgres password=postgres dbname=algolab port=5432 sslmode=disable TimeZone=UTC
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    networks:
+      - algolab-network
+
+  sidecar:
+    build:
+      context: ./sidecar
+      dockerfile: Dockerfile
+    container_name: algolab-sidecar
+    restart: always
+    environment:
+      - PORT=8081
+    ports:
+      - "8081:8081"
+    networks:
+      - algolab-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: algolab-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    networks:
+      - algolab-network
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: algolab-ollama
+    restart: always
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # Un-comment the section below if you are running with NVIDIA GPU acceleration in your homelab
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    networks:
+      - algolab-network
+
+volumes:
+  postgres_data:
+  ollama_data:
+
+networks:
+  algolab-network:
+    driver: bridge

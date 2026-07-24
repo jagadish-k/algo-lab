@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: dsa_prep_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: algolab
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d algolab"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dsa_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dsa_prep_backend
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - DATABASE_URL=host=db user=postgres password=postgres dbname=algolab port=5432 sslmode=disable TimeZone=UTC
+      - SIDE_CAR_URL=http://sidecar:8081
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - dsa_network
+
+  sidecar:
+    build:
+      context: ./sidecar
+      dockerfile: Dockerfile
+    container_name: dsa_prep_sidecar
+    ports:
+      - "8081:8081"
+    environment:
+      - PORT=8081
+    networks:
+      - dsa_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dsa_prep_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8080/api
+    depends_on:
+      - backend
+    networks:
+      - dsa_network
+
+networks:
+  dsa_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
